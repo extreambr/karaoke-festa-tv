@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Karaokê — Organizador</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/css/base.css">
+<style>
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; background: radial-gradient(600px 400px at 0% 0%, color-mix(in srgb, var(--primary) 35%, transparent), transparent 70%), var(--bg); }
+  .card { background: #1d1540; border: 1px solid var(--line); border-radius: 18px; padding: 24px; width: 100%; max-width: 360px; text-align: center; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  #pin { font-size: 34px; letter-spacing: .5em; text-align: center; margin: 16px 0; padding: 12px; }
+  button { width: 100%; padding: 12px; font-size: 16px; }
+  .err { color: var(--danger); min-height: 20px; font-size: 14px; }
+</style>
+</head>
+<body>
+<form class="card" id="f">
+  <div style="font-size:40px">🎛️</div>
+  <h1>Área do organizador</h1>
+  <p class="muted" style="margin:0">Digite o PIN que aparece no telão (aperte OK no controle remoto da TV para ver).</p>
+  <input id="pin" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" required>
+  <div class="err" id="err"></div>
+  <button class="primary">Entrar</button>
+</form>
+<script>
+  document.getElementById('f').onsubmit = async (e) => {
+    e.preventDefault();
+    const pin = document.getElementById('pin').value.trim();
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { document.getElementById('err').textContent = j.error || 'Não foi possível entrar.'; return; }
+    location.href = '/operator?token=' + encodeURIComponent(j.token) + '&remote=1';
+  };
+  document.getElementById('pin').focus();
+</script>
+</body>
+</html>

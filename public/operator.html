@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Karaokê — Operação</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/operator.css">
+</head>
+<body>
+<div id="mobileTop"><span>🎤 <b id="mTitle">Karaokê</b></span><span class="chip" id="mOnline"></span></div>
+<aside id="side">
+  <div class="brand"><span class="logo">🎤</span><div><b>Karaokê</b><small id="sideEvent"></small></div></div>
+  <nav id="nav">
+    <button data-view="live" class="on">🎛️ Ao vivo</button>
+    <button data-view="playlists">🎶 Playlists</button>
+    <button data-view="tournament">🏆 Torneio</button>
+    <button data-view="photos">📸 Fotos</button>
+    <button data-view="stats">📊 Estatísticas</button>
+    <button data-view="settings">⚙️ Configurações</button>
+  </nav>
+  <div class="sideFoot">
+    <div class="chip" id="onlineChip">📱 0 conectados</div>
+    <button class="ghost" id="openScreenBtn">🖥️ Abrir tela do público</button>
+    <button class="ghost" id="nextDisplayBtn">↔️ Mover p/ outra tela</button>
+    <button class="ghost" id="fsBtn">⛶ Tela cheia (público)</button>
+  </div>
+</aside>
+
+<main>
+  <!-- AO VIVO -->
+  <section class="view on" id="view-live">
+    <div class="live">
+      <div class="col">
+        <div class="panel nowPanel">
+          <div class="phase" id="phaseChip"></div>
+          <div class="nowMain">
+            <img id="nowThumb" alt="">
+            <div class="grow">
+              <div class="nowTitle" id="nowTitle">Nada tocando</div>
+              <div class="muted" id="nowSinger"></div>
+            </div>
+          </div>
+          <div class="controls">
+            <button id="btnPlay" title="Tocar/pausar">⏯️</button>
+            <button id="btnRestart" title="Reiniciar">⏮️</button>
+            <button id="btnSkip" title="Pular sem nota">⏭️ Pular</button>
+            <button id="btnFinish" title="Encerrar agora e dar a nota">🏁 Encerrar e dar nota</button>
+            <button id="btnStartNow" class="primary" title="Começar sem esperar a contagem">▶ Começar já</button>
+          </div>
+          <div class="sliders">
+            <label>🔊 Volume <input type="range" id="vol" min="0" max="100"><span id="volVal"></span></label>
+            <label>🎼 Tom
+              <span class="pitch"><button id="pDown">−</button><b id="pitchVal">0</b><button id="pUp">+</button></span>
+              <small class="muted" id="pitchHint">só p/ músicas do acervo</small>
+            </label>
+          </div>
+          <div class="micMeter">
+            <div class="row"><span>🎙️ Microfone</span><span class="muted grow" id="micInfo"></span></div>
+            <div class="meter"><div id="micBar"></div><div id="micThr"></div></div>
+          </div>
+          <div class="reactFeed" id="reactFeed"></div>
+        </div>
+        <div class="panel" id="msgPanel">
+          <div class="panelHead"><h3>💬 Recados <span class="muted" id="msgCount"></span></h3><button class="ghost" id="msgApproveAll">Aprovar todos</button></div>
+          <label class="chip" style="margin-top:6px"><input type="checkbox" id="msgAuto"> Publicar direto no telão, sem minha aprovação</label>
+          <div class="list" id="msgList"></div>
+          <form class="row" id="opMsgForm" style="margin-top:8px"><input type="text" id="opMsg" maxlength="120" placeholder="Aviso do organizador no telão…"><button>📢</button></form>
+        </div>
+        <div class="panel qrPanel">
+          <img src="/qr.svg" id="qrImg" alt="QR">
+          <div>
+            <b>Convidados entram por aqui</b>
+            <div class="url" id="guestUrl"></div>
+            <small class="muted">Os celulares precisam estar no mesmo Wi-Fi deste computador.</small>
+            <label class="small" style="display:block;margin-top:6px">Endereço usado no QR Code
+              <select id="hostSel" style="margin-top:4px"></select></label>
+            <div class="row" style="margin-top:6px;flex-wrap:wrap"><button id="fwBtn" class="small">🛡️ Liberar no firewall do Windows</button></div>
+            <div class="small muted" id="adminInfo" style="margin-top:8px"></div>
+            <div class="row" style="margin-top:8px"><button id="toggleQR">Mostrar/ocultar QR no telão</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="panel grow-panel">
+          <div class="panelHead"><h3>Fila <span class="muted" id="queueCount"></span></h3><button class="ghost danger" id="clearQueue">Limpar fila</button></div>
+          <div class="list" id="queueList"></div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="panel grow-panel">
+          <div class="row" style="margin-bottom:8px">
+            <button class="primary grow" id="importBtn">📥 Importar músicas</button>
+            <button id="importFolderBtn" title="Importar uma pasta inteira">📁 Importar pasta</button>
+          </div>
+          <form class="row" id="opSearch">
+            <input type="search" id="opQ" placeholder="Buscar no YouTube e no acervo…" autocomplete="off">
+            <button class="primary">Buscar</button>
+          </form>
+          <div class="row" style="margin:8px 0">
+            <input type="text" id="opSinger" placeholder="Quem vai cantar">
+            <input type="text" id="opDuet" placeholder="Dueto com (opcional)">
+            <label class="chip"><input type="checkbox" id="opTop"> no topo</label>
+          </div>
+          <div class="list" id="opResults"><div class="empty">Busque uma música para adicionar na fila ou numa playlist.</div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PLAYLISTS -->
+  <section class="view" id="view-playlists">
+    <div class="viewHead"><h2>Playlists</h2>
+      <form class="row" id="newPl"><input type="text" id="newPlName" placeholder="Nome da nova playlist"><button class="primary">Criar</button></form>
+    </div>
+    <p class="muted">Adicione músicas pela busca da tela “Ao vivo” (botão ☆). Uma playlist pode ser usada para tocar sozinha quando a fila esvazia (em Configurações).</p>
+    <div class="plGrid" id="plGrid"></div>
+  </section>
+
+  <!-- TORNEIO -->
+  <section class="view" id="view-tournament">
+    <div class="viewHead"><h2>Modo torneio</h2></div>
+    <div id="tourBody"></div>
+  </section>
+
+  <!-- FOTOS -->
+  <section class="view" id="view-photos">
+    <div class="viewHead"><h2>Fotos dos cantores</h2><button id="openPhotosFolder">📂 Abrir pasta das fotos</button></div>
+    <div class="photoGrid" id="photoGrid"></div>
+  </section>
+
+  <!-- ESTATÍSTICAS -->
+  <section class="view" id="view-stats">
+    <div class="viewHead"><h2>Estatísticas</h2>
+      <div class="row"><button id="refreshStats">↻ Atualizar</button><button class="primary" id="newParty">🎉 Encerrar festa e começar outra</button></div>
+    </div>
+    <div id="statsBody"></div>
+  </section>
+
+  <!-- CONFIGURAÇÕES -->
+  <section class="view" id="view-settings">
+    <div class="viewHead"><h2>Configurações</h2><span class="muted" id="savedHint"></span></div>
+    <div class="settingsGrid">
+      <div class="panel">
+        <h3>Personalização</h3>
+        <label>Nome do evento <input type="text" data-set="eventName"></label>
+        <div class="row">
+          <div class="grow"><label>Logo</label><div class="row"><img class="prev" id="logoPrev" alt=""><input type="file" id="logoFile" accept="image/*"><button class="ghost danger" data-clear="logo">Remover</button></div></div>
+        </div>
+        <div class="row">
+          <div class="grow"><label>Imagem de fundo</label><div class="row"><img class="prev" id="bgPrev" alt=""><input type="file" id="bgFile" accept="image/*"><button class="ghost danger" data-clear="background">Remover</button></div></div>
+        </div>
+        <div class="row colors">
+          <label>Cor principal <input type="color" data-color="primary"></label>
+          <label>Destaque <input type="color" data-color="accent"></label>
+          <label>Fundo <input type="color" data-color="bg"></label>
+          <label>Moldura da foto <input type="color" data-set="frameColor"></label>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Pontuação</h3>
+        <label>Modo
+          <select data-score="mode">
+            <option value="volume">Pelo microfone (volume da voz)</option>
+            <option value="reactions">Pelas reações da plateia</option>
+            <option value="random">Aleatória</option>
+            <option value="off">Desligada</option>
+          </select>
+        </label>
+        <label>Dificuldade
+          <select data-score="difficulty"><option value="1">Fácil</option><option value="2">Normal</option><option value="3">Difícil</option></select>
+        </label>
+        <label>Microfone <select id="micSel" data-set="micDeviceId"></select></label>
+        <label>Sensibilidade do microfone <input type="range" min="1" max="10" data-set="micSensitivity" data-num></label>
+        <p class="muted small">Para a nota pelo microfone ficar precisa, ligue os microfones numa mesa de som ou interface de áudio conectada ao computador. Ajuste a sensibilidade olhando o medidor na tela “Ao vivo”: a barra deve passar da linha só quando alguém canta.</p>
+      </div>
+
+      <div class="panel">
+        <h3>Foto e telas</h3>
+        <label class="check"><input type="checkbox" data-photo="enabled"> Tirar foto automática de cada cantor</label>
+        <label class="check"><input type="checkbox" data-photo="frame"> Foto com moldura, nome do evento e nota</label>
+        <label>Câmera <select id="camSel" data-set="cameraDeviceId"></select></label>
+        <label>Espera entre músicas (segundos, 0 = sem espera) <input type="number" min="0" max="120" data-set="standbySeconds" data-num></label>
+        <label>Tempo mostrando a nota (segundos) <input type="number" min="3" max="60" data-set="resultSeconds" data-num></label>
+        <label class="check"><input type="checkbox" data-set="showQR"> Mostrar QR Code no telão</label>
+        <label class="check"><input type="checkbox" data-set="lyricsOnPhone"> Permitir ver a letra no celular (sem som por padrão)</label>
+      </div>
+
+      <div class="panel">
+        <h3>Votação da plateia e recados</h3>
+        <label class="check"><input type="checkbox" data-set="audienceVote"> Plateia vota de 1 a 5 estrelas pelo celular no fim de cada música</label>
+        <label>Tempo para votar (segundos) <input type="number" min="5" max="60" data-set="voteSeconds" data-num></label>
+        <label>Peso da votação na nota: <b id="voteWeightVal"></b>% <input type="range" min="0" max="100" step="10" data-set="voteWeight" data-num></label>
+        <p class="muted small">Com a pontuação desligada, a nota vem só da plateia. Quem colocou a música na fila não vota em si mesmo.</p>
+        <label class="check"><input type="checkbox" data-set="messagesEnabled"> Convidados podem mandar recados para o telão</label>
+        <label class="check"><input type="checkbox" data-set="messagesModeration"> Recados precisam da minha aprovação antes de aparecer</label>
+      </div>
+
+      <div class="panel">
+        <h3>Fila e músicas</h3>
+        <label class="check"><input type="checkbox" data-set="autoplay"> Tocar músicas sozinho quando a fila esvaziar</label>
+        <label>Tocar de <select id="autoplaySel" data-set="autoplayPlaylistId"></select></label>
+        <label class="check"><input type="checkbox" data-set="suggestions"> Mostrar sugestões do que cantar</label>
+        <label>Máximo de músicas por celular na fila <input type="number" min="1" max="50" data-set="maxPerGuest" data-num></label>
+        <label>Palavra adicionada nas buscas <input type="text" data-set="searchSuffix" placeholder="karaokê"></label>
+        <label>Chave da API do YouTube (opcional) <input type="password" data-set="ytApiKey" placeholder="Deixe em branco para buscar sem chave"></label>
+      </div>
+
+      <div class="panel">
+        <h3>Acervo no computador</h3>
+        <p class="muted small" id="libInfo"></p>
+        <div class="row" style="margin-bottom:10px"><button class="primary" id="importBtn2">📥 Importar arquivos</button><button id="importFolderBtn2">📁 Importar pasta</button><button class="ghost" id="openImportDir">Abrir pasta importada</button></div>
+        <p class="muted small">Aceita: MP4, MKV, WEBM, MOV, MP3+G (CDG + MP3, inclusive dentro de .ZIP), MP3, M4A, OGG, WAV, FLAC. AVI, WMV, MPG, VOB, FLV e outros são convertidos automaticamente para MP4. Você também pode arrastar arquivos para esta janela. Abaixo, pastas lidas direto do disco (sem copiar):</p>
+        <div id="folders"></div>
+        <div class="row"><button id="addFolder">+ Adicionar pasta</button><button id="rescan">↻ Reler pastas</button></div>
+        <div class="row" id="folderManual" hidden><input type="text" id="folderPath" placeholder="C:\Karaoke\Músicas"><button id="folderAddManual">Adicionar</button></div>
+      </div>
+
+      <div class="panel">
+        <h3>Atalhos de teclado</h3>
+        <p class="muted small">Clique no atalho e aperte a nova tecla. Funcionam com a janela de operação ou a tela do público em foco.</p>
+        <div id="shortcuts"></div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" data-set="startWithOS"> Abrir o programa junto com o Windows</label>
+      </div>
+
+      <div class="panel">
+        <h3>Dados</h3>
+        <div class="row"><button class="danger" id="clearHistory">Apagar histórico e ranking</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+<input type="file" id="importInput" multiple hidden>
+<input type="file" id="importFolderInput" webkitdirectory multiple hidden>
+<div id="dropZone">Solte os arquivos para importar 📥</div>
+<div id="uploadBar" hidden><div class="row"><span class="grow ellipsis" id="uploadText"></span><button class="ghost" id="uploadCancel">Cancelar</button></div><div class="meter"><div id="uploadProg"></div></div></div>
+<div class="toast-wrap" id="toasts"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/operator.js"></script>
+</body>
+</html>

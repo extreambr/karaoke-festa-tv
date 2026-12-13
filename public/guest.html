@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Karaokê — Escolha sua música</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#120a2a">
+<link rel="stylesheet" href="/css/base.css">
+<style>
+  body { background: radial-gradient(600px 400px at 0% 0%, color-mix(in srgb, var(--primary) 35%, transparent), transparent 70%), var(--bg); min-height: 100%; padding-bottom: 84px; }
+  header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  header img { height: 34px; max-width: 110px; object-fit: contain; }
+  header h1 { font-size: 17px; margin: 0; }
+  header .me { margin-left: auto; font-size: 13px; }
+  main { padding: 14px 14px 20px; max-width: 640px; margin: 0 auto; }
+  .now { background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 70%, #000), color-mix(in srgb, var(--primary) 25%, #000)); border-radius: var(--radius); padding: 14px; margin-bottom: 14px; }
+  .now .lbl { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; opacity: .8; }
+  .now .t { font-weight: 700; font-size: 16px; margin-top: 4px; }
+  .now .s { font-size: 14px; opacity: .9; }
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .item { display: flex; gap: 10px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+  .item img { width: 88px; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; flex: none; background: #2a2150; }
+  .item .info { flex: 1; min-width: 0; }
+  .item .t { font-size: 14px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .item .m { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .item.mine { border-color: var(--primary); }
+  .pos { width: 28px; height: 28px; border-radius: 50%; background: var(--panel-2); display: grid; place-items: center; font-weight: 700; flex: none; font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .chips button { font-size: 13px; padding: 6px 12px; border-radius: 99px; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: color-mix(in srgb, var(--bg) 92%, #000); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 20; }
+  nav button { border: 0; background: transparent; border-radius: 0; padding: 10px 0 12px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav button span { font-size: 22px; }
+  nav button.on { color: var(--text); }
+  nav button.on span { filter: drop-shadow(0 0 8px var(--primary)); }
+  .tab { display: none; } .tab.on { display: block; }
+  .searchBar { display: flex; gap: 8px; }
+  .reacts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+  .reacts { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  .reacts button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; font-size: 38px; padding: 18px 0; border-radius: 18px; background: var(--panel); }
+  .reacts button:active { transform: scale(.88); background: color-mix(in srgb, var(--primary) 40%, transparent); }
+  .reacts.off { opacity: .35; pointer-events: none; }
+  .photos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .photos a { display: block; border-radius: 10px; overflow: hidden; background: var(--panel); text-decoration: none; color: inherit; font-size: 12px; }
+  .photos img { width: 100%; display: block; aspect-ratio: 16/9; object-fit: cover; }
+  .photos div { padding: 6px 8px; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: none; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  .modal.on { display: flex; }
+  .card { background: #1d1540; border: 1px solid var(--line); border-radius: 18px; padding: 20px; width: 100%; max-width: 400px; }
+  .card h2 { margin: 0 0 6px; font-size: 20px; }
+  .empty { text-align: center; color: var(--muted); padding: 30px 10px; }
+  .spinner { width: 26px; height: 26px; border: 3px solid var(--line); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; margin: 30px auto; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .myres { background: var(--panel-2); border-radius: 12px; padding: 12px; margin-bottom: 14px; text-align: center; }
+  #lyBox { position: relative; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; }
+  #lyBox.full { position: fixed; inset: 0; z-index: 60; border-radius: 0; aspect-ratio: auto; }
+  #lyBox > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #lyYT, #lyVideo, #lyCdg { display: none; }
+  #lyVideo { object-fit: contain; background: #000; }
+  #lyCdg { object-fit: contain; image-rendering: auto; }
+  #lyBox .msg { display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--muted); font-size: 15px; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--primary) 30%, #000), #000 75%); }
+  #lyShield { background: transparent; } /* impede tocar no vídeo do YouTube */
+  .lyBar { display: flex; gap: 8px; margin-top: 10px; }
+  .lyBar button { flex: 1; }
+  #lyBox .closeFull { display: none; position: absolute; inset: auto 12px 12px auto; width: auto; height: auto; z-index: 3; background: rgba(0,0,0,.6); }
+  #lyBox.full .closeFull { display: block; }
+  #lyBox .muteFull { display: none; position: absolute; inset: auto auto 12px 12px; width: auto; height: auto; z-index: 3; background: rgba(0,0,0,.6); }
+  #lyBox.full .muteFull { display: block; }
+  #voteStars button { font-size: 44px; background: transparent; border: 0; color: #5d5486; padding: 4px; touch-action: manipulation; }
+  #voteStars button.on { color: var(--accent); text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 70%, transparent); }
+  .plus1 { position: fixed; font-size: 30px; pointer-events: none; transform: translate(-50%, 0); animation: plus1 .9s ease-out forwards; z-index: 70; }
+  @keyframes plus1 { to { transform: translate(-50%, -90px) scale(1.4); opacity: 0; } }
+  .myres button { width: 100%; }
+  .myres b { font-size: 34px; color: var(--accent); display: block; }
+</style>
+</head>
+<body>
+<header>
+  <img id="logo" alt="" hidden>
+  <h1 id="eventName">Karaokê</h1>
+  <button class="ghost me" id="meBtn">👤 <span id="meName"></span></button>
+</header>
+
+<main>
+  <div class="now" id="nowCard" hidden>
+    <div class="lbl" id="nowLbl">Cantando agora</div>
+    <div class="t" id="nowTitle"></div>
+    <div class="s" id="nowSinger"></div>
+  </div>
+  <div class="myres" id="myResult" hidden></div>
+
+  <section class="tab on" id="tab-search">
+    <form class="searchBar" id="searchForm">
+      <input type="search" id="q" placeholder="Música ou artista…" autocomplete="off" enterkeyhint="search">
+      <button class="primary" type="submit">Buscar</button>
+    </form>
+    <div class="chips" id="sugg"></div>
+    <div class="list" id="results"></div>
+  </section>
+
+  <section class="tab" id="tab-lyrics">
+    <div class="lyTitle" style="margin-bottom:8px"><b id="lyTitle">Letra</b><div class="muted" id="lySinger" style="font-size:13px"></div></div>
+    <div id="lyBox">
+      <div id="lyYT"></div>
+      <video id="lyVideo" playsinline muted preload="auto"></video>
+      <canvas id="lyCdg"></canvas>
+      <div id="lyShield"></div>
+      <div class="msg" id="lyMsg">A letra aparece aqui quando a próxima música começar 🎤</div>
+      <button class="muteFull" id="lyMute2">🔇</button>
+      <button class="closeFull" id="lyExit">✕ Sair da tela cheia</button>
+    </div>
+    <div class="lyBar">
+      <button id="lyMute">🔇 Sem som (toque para ouvir)</button>
+      <button id="lyFull">⛶ Tela cheia</button>
+    </div>
+    <div class="lyBar">
+      <button id="lyEarly" title="A letra está adiantada">⏪ Letra adiantada</button>
+      <button id="lyLate" title="A letra está atrasada">Letra atrasada ⏩</button>
+    </div>
+    <p class="muted" style="font-size:13px; text-align:center; margin:8px 0 0"><a href="#" id="lyOffset" style="color:inherit" onclick="return false"></a> • O som sai no telão. Deite o celular para ver maior.</p>
+  </section>
+
+  <section class="tab" id="tab-queue">
+    <div class="list" id="queue"></div>
+  </section>
+
+  <section class="tab" id="tab-react">
+    <p class="muted" id="reactHint">Mande reações para quem está cantando — elas aparecem no telão e contam na nota!</p>
+    <div class="reacts" id="reacts"></div>
+    <div id="msgBox" style="margin-top:22px">
+      <h3 style="margin:0 0 6px;font-size:16px">💬 Mandar recado no telão</h3>
+      <p class="muted" style="margin:0 0 8px;font-size:13px" id="msgHint">Ex.: “Essa vai pra Ana ❤️”</p>
+      <form class="searchBar" id="msgForm">
+        <input type="text" id="msgInput" maxlength="100" placeholder="Seu recado…" autocomplete="off">
+        <button class="primary" type="submit">Enviar</button>
+      </form>
+      <div class="muted" style="font-size:12px;text-align:right;margin-top:4px"><span id="msgLen">0</span>/100</div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-photos">
+    <p class="muted">Toque na foto para baixar.</p>
+    <div class="photos" id="photos"></div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="search" class="on"><span>🔎</span>Buscar</button>
+  <button data-tab="lyrics" id="navLyrics"><span>🎤</span>Letra</button>
+  <button data-tab="queue"><span>📋</span>Fila <small id="qCount"></small></button>
+  <button data-tab="react"><span>👏</span>Reagir</button>
+  <button data-tab="photos"><span>📸</span>Fotos</button>
+</nav>
+
+<div class="modal" id="nameModal">
+  <form class="card" id="nameForm">
+    <h2>Como você quer ser chamado?</h2>
+    <p class="muted" style="margin-top:0">Esse nome aparece no telão quando for sua vez.</p>
+    <input type="text" id="nameInput" maxlength="30" placeholder="Seu nome ou apelido" required>
+    <div class="row" style="margin-top:14px; justify-content:flex-end"><button class="primary" type="submit">Entrar</button></div>
+  </form>
+</div>
+
+<div class="modal" id="addModal">
+  <form class="card" id="addForm">
+    <h2>Adicionar à fila</h2>
+    <p class="muted" id="addTitle" style="margin-top:0"></p>
+    <label class="muted" style="font-size:13px">Quem vai cantar?</label>
+    <input type="text" id="singerInput" maxlength="40" required>
+    <label class="muted" style="font-size:13px;display:block;margin-top:12px">🎙️🎙️ Dueto? Nome da outra pessoa (opcional)</label>
+    <input type="text" id="duetInput" maxlength="40" placeholder="Deixe em branco para cantar sozinho">
+    <div class="row" style="margin-top:14px; justify-content:flex-end">
+      <button type="button" class="ghost" id="addCancel">Cancelar</button>
+      <button class="primary" type="submit">Entrar na fila 🎤</button>
+    </div>
+  </form>
+</div>
+<div class="modal" id="voteModal">
+  <div class="card" style="text-align:center">
+    <h2>Vote na apresentação!</h2>
+    <p class="muted" id="voteWho" style="margin-top:0"></p>
+    <div id="voteStars" style="display:flex;justify-content:center;gap:6px;margin:14px 0">
+      <button data-v="1">★</button><button data-v="2">★</button><button data-v="3">★</button><button data-v="4">★</button><button data-v="5">★</button>
+    </div>
+    <p class="muted" id="voteLeftG" style="font-size:13px"></p>
+    <button class="ghost" id="voteSkip">Agora não</button>
+  </div>
+</div>
+<div class="toast-wrap" id="toasts"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/cdg.js"></script>
+<script src="/js/guest.js"></script>
+<script src="/js/guest-lyrics.js"></script>
+</body>
+</html>

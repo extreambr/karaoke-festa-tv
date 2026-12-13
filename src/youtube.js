@@ -1,0 +1,102 @@
+// Busca no YouTube: usa a API oficial se houver chave; senão lê a página de resultados.
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+const cache = new Map();
+
+function walk(node, fn, depth = 0) {
+  if (!node || typeof node !== 'object' || depth > 40) return;
+  if (Array.isArray(node)) { for (const n of node) walk(n, fn, depth + 1); return; }
+  fn(node);
+  for (const k of Object.keys(node)) walk(node[k], fn, depth + 1);
+}
+
+function text(t) {
+  if (!t) return '';
+  if (t.simpleText) return t.simpleText;
+  if (t.runs) return t.runs.map(r => r.text).join('');
+  return '';
+}
+
+function parseResults(html) {
+  const m = html.match(/var ytInitialData\s*=\s*(\{.+?\});\s*<\/script>/s)
+    || html.match(/window\["ytInitialData"\]\s*=\s*(\{.+?\});/s)
+    || html.match(/ytInitialData"?\]?\s*=\s*(\{.+?\});\s*(?:window|var|<\/script>)/s);
+  if (!m) return [];
+  let data;
+  try { data = JSON.parse(m[1]); } catch (e) { return []; }
+  const out = [];
+  const seen = new Set();
+  walk(data, (n) => {
+    const v = n.videoRenderer;
+    if (!v || !v.videoId || seen.has(v.videoId)) return;
+    if (v.upcomingEventData) return;
+    const length = text(v.lengthText);
+    if (!length) return; // ao vivo / sem duração
+    seen.add(v.videoId);
+    out.push({
+      source: 'yt',
+      videoId: v.videoId,
+      title: text(v.title),
+      channel: text(v.ownerText || v.longBylineText),
+      duration: length,
+      thumb: `https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg`,
+    });
+  });
+  return out;
+}
+
+function isoDur(d) {
+  const m = /PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d || '');
+  if (!m) return '';
+  const h = +m[1] || 0, mi = +m[2] || 0, s = +m[3] || 0;
+  return (h ? h + ':' + String(mi).padStart(2, '0') : mi) + ':' + String(s).padStart(2, '0');
+}
+
+async function searchApi(q, key) {
+  const u = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=20&regionCode=BR&relevanceLanguage=pt&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`;
+  const r = await fetch(u);
+  const j = await r.json();
+  if (!j.items) throw new Error(j.error?.message || 'Erro na API do YouTube');
+  const ids = j.items.map(i => i.id.videoId).join(',');
+  let durs = {};
+  try {
+    const r2 = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${ids}&key=${encodeURIComponent(key)}`);
+    const j2 = await r2.json();
+    for (const it of j2.items || []) durs[it.id] = isoDur(it.contentDetails.duration);
+  } catch (e) { /* duração é opcional */ }
+  const decode = s => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  return j.items.map(i => ({
+    source: 'yt',
+    videoId: i.id.videoId,
+    title: decode(i.snippet.title),
+    channel: decode(i.snippet.channelTitle),
+    duration: durs[i.id.videoId] || '',
+    thumb: `https://i.ytimg.com/vi/${i.id.videoId}/mqdefault.jpg`,
+  }));
+}
+
+async function searchScrape(q) {
+  const r = await fetch(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&hl=pt-BR&gl=BR`, {
+    headers: { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9', Cookie: 'CONSENT=YES+1; SOCS=CAI' },
+  });
+  return parseResults(await r.text()).slice(0, 20);
+}
+
+async function search(q, { apiKey = '', suffix = '' } = {}) {
+  q = (q || '').trim();
+  if (!q) return [];
+  const full = suffix && !q.toLowerCase().includes(suffix.toLowerCase().replace('ê', 'e')) && !q.toLowerCase().includes(suffix.toLowerCase())
+    ? `${q} ${suffix}` : q;
+  const key = (apiKey ? 'a:' : 's:') + full.toLowerCase();
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < 15 * 60 * 1000) return hit.items;
+  let items;
+  if (apiKey) {
+    try { items = await searchApi(full, apiKey); } catch (e) { items = await searchScrape(full); }
+  } else {
+    items = await searchScrape(full);
+  }
+  cache.set(key, { at: Date.now(), items });
+  return items;
+}
+
+module.exports = { search, parseResults };

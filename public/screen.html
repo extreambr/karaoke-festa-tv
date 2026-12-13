@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Karaokê — Tela do público</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/css/base.css">
+<style>
+  html, body { overflow: hidden; cursor: default; }
+  body.hide-cursor { cursor: none; }
+  #bg { position: fixed; inset: 0; background: radial-gradient(1200px 700px at 20% 10%, color-mix(in srgb, var(--primary) 45%, transparent), transparent 60%), radial-gradient(900px 600px at 90% 90%, color-mix(in srgb, var(--accent) 30%, transparent), transparent 60%), var(--bg); }
+  #bg::after { content: ""; position: absolute; inset: 0; background-image: var(--bg-image); background-size: cover; background-position: center; }
+  #stage { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity .5s; }
+  body.playing #stage { opacity: 1; }
+  #yt, #yt iframe, #local { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #local { object-fit: contain; background: #000; display: none; }
+  #cdg { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); height: 100%; aspect-ratio: 288 / 192; max-width: 100%; object-fit: contain; display: none; image-rendering: auto; background: #000; }
+  #audioViz { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 3vh; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--primary) 40%, #000), #000 70%); }
+  #audioViz h2 { font-size: 5vw; margin: 0; text-align: center; padding: 0 5vw; }
+  .bars { display: flex; gap: 1vw; height: 18vh; align-items: flex-end; }
+  .bars i { width: 2vw; background: var(--accent); border-radius: 1vw; animation: bar 1s ease-in-out infinite; }
+  .bars i:nth-child(2n) { animation-delay: -.3s; } .bars i:nth-child(3n) { animation-delay: -.6s; }
+  @keyframes bar { 0%,100% { height: 20%; } 50% { height: 100%; } }
+
+  /* Barra superior */
+  #brand { position: fixed; top: 2.2vh; left: 2vw; display: flex; align-items: center; gap: 1.2vw; z-index: 20; transition: opacity .4s; }
+  #brand img { height: 7vh; max-width: 16vw; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
+  #brand .name { font-size: 2.4vh; font-weight: 700; text-shadow: 0 2px 8px rgba(0,0,0,.7); }
+  body.playing #brand { opacity: .85; }
+  #qrBox { position: fixed; top: 2.2vh; right: 2vw; background: #fff; color: #111; border-radius: 1.4vh; padding: 1vh; text-align: center; z-index: 20; width: 15vh; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+  #qrBox img { width: 100%; display: block; }
+  #qrBox small { display: block; font-size: 1.15vh; font-weight: 700; margin-top: .5vh; line-height: 1.2; }
+  body.playing #qrBox { width: 11vh; opacity: .9; }
+
+  /* Faixa inferior */
+  #ticker { position: fixed; left: 0; right: 0; bottom: 0; padding: 1.6vh 2vw; display: none; align-items: center; gap: 2vw; background: linear-gradient(to top, rgba(0,0,0,.85), rgba(0,0,0,0)); z-index: 15; }
+  body.playing #ticker { display: flex; }
+  #ticker .now { font-size: 2.6vh; font-weight: 700; }
+  #ticker .now b { color: var(--accent); }
+  #ticker .next { font-size: 2vh; color: #ddd; }
+  #pitchBadge { background: var(--primary); padding: .4vh 1vw; border-radius: 99px; font-weight: 700; font-size: 1.8vh; display: none; }
+  #pausedBadge { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 8vh; font-weight: 800; background: rgba(0,0,0,.6); padding: 2vh 4vw; border-radius: 3vh; display: none; z-index: 30; }
+
+  /* Overlays */
+  .overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; text-align: center; z-index: 25; padding: 6vh 6vw; }
+  .overlay.show { display: flex; animation: fadeIn .5s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: scale(1.02); } }
+  .big { font-size: 9vh; font-weight: 800; line-height: 1.05; margin: 0; text-shadow: 0 6px 30px rgba(0,0,0,.5); }
+  .mid { font-size: 4vh; margin: 1.5vh 0 0; }
+  .label { text-transform: uppercase; letter-spacing: .4em; font-size: 2vh; color: var(--accent); font-weight: 700; }
+
+  #standby .count { font-size: 18vh; font-weight: 900; color: var(--accent); line-height: 1; margin-top: 3vh; text-shadow: 0 0 40px color-mix(in srgb, var(--accent) 60%, transparent); }
+  #idle .qrBig { background: #fff; padding: 2vh; border-radius: 3vh; width: 34vh; margin: 3vh auto 0; }
+  #idle .qrBig img { width: 100%; display: block; }
+  #idle .url { font-size: 2.6vh; font-weight: 700; margin-top: 1.5vh; }
+  .sideCols { display: flex; gap: 4vw; margin-top: 4vh; text-align: left; justify-content: center; }
+  .sideCols h3 { font-size: 2.2vh; color: var(--accent); text-transform: uppercase; letter-spacing: .2em; margin: 0 0 1.2vh; }
+  .sideCols ol, .sideCols ul { margin: 0; padding-left: 2.5vh; font-size: 2.2vh; line-height: 1.6; max-width: 34vw; }
+  .sideCols li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  #result .score { font-size: 26vh; font-weight: 900; line-height: 1; background: linear-gradient(180deg, #fff, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 10px 40px color-mix(in srgb, var(--primary) 70%, transparent)); }
+  #result .stars { font-size: 7vh; letter-spacing: 1vw; margin: 1vh 0; }
+  #result .msg { font-size: 6vh; font-weight: 800; color: var(--accent); }
+  #result .photoCount { font-size: 14vh; font-weight: 900; position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 40; }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 50; transition: opacity .6s; }
+  #result .photo { position: fixed; right: 4vw; bottom: 6vh; width: 30vw; border: .8vh solid #fff; border-radius: 1vh; transform: rotate(3deg); box-shadow: 0 20px 50px rgba(0,0,0,.6); display: none; }
+
+  #podium .stands { display: flex; align-items: flex-end; gap: 2vw; margin-top: 6vh; }
+  .stand { width: 18vw; display: flex; flex-direction: column; align-items: center; }
+  .stand .who { font-size: 3.4vh; font-weight: 800; margin-bottom: 1vh; max-width: 18vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stand .pts { font-size: 2.4vh; color: var(--accent); margin-bottom: 1vh; }
+  .stand .block { width: 100%; border-radius: 1.5vh 1.5vh 0 0; display: flex; align-items: flex-start; justify-content: center; font-size: 8vh; font-weight: 900; padding-top: 2vh; background: linear-gradient(180deg, var(--primary), color-mix(in srgb, var(--primary) 40%, #000)); animation: rise 1.2s cubic-bezier(.2,.9,.3,1.2) both; }
+  .stand.p1 .block { height: 34vh; animation-delay: 1.2s; } .stand.p2 .block { height: 24vh; animation-delay: .6s; } .stand.p3 .block { height: 16vh; }
+  @keyframes rise { from { transform: scaleY(0); transform-origin: bottom; } to { transform: scaleY(1); transform-origin: bottom; } }
+  .board { margin-top: 3vh; font-size: 2.3vh; min-width: 40vw; text-align: left; }
+  .board .r { display: flex; gap: 1vw; padding: .6vh 1vw; border-radius: 1vh; }
+  .board .r:nth-child(odd) { background: rgba(255,255,255,.07); }
+  .board .r b { color: var(--accent); width: 3vw; }
+
+  /* Votação */
+  #voting .stars5 { font-size: 12vh; letter-spacing: 1.5vw; color: var(--accent); margin: 2vh 0; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.06); } }
+  #voting .count { font-size: 9vh; font-weight: 900; }
+  #result .vote { font-size: 3vh; margin-top: 1vh; color: #fff; }
+  /* Ranking de cantores */
+  #ranking .medals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5vw; margin-top: 4vh; width: 86vw; }
+  #ranking .medal { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15); border-radius: 2vh; padding: 2.5vh 1vw; }
+  #ranking .medal .ic { font-size: 7vh; }
+  #ranking .medal .t { font-size: 1.8vh; text-transform: uppercase; letter-spacing: .2em; color: var(--accent); margin-top: 1vh; }
+  #ranking .medal .n { font-size: 3.6vh; font-weight: 800; margin-top: 1vh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #ranking .medal .v { font-size: 2.2vh; color: #ddd; }
+  #ranking .board { min-width: 60vw; }
+  /* Recados */
+  #msgBanner { position: fixed; top: 11vh; left: 50%; transform: translate(-50%, -30vh); max-width: 80vw; background: linear-gradient(135deg, var(--primary), color-mix(in srgb, var(--primary) 50%, #000)); padding: 1.6vh 3vw; border-radius: 99px; font-size: 3.2vh; font-weight: 700; z-index: 45; box-shadow: 0 10px 40px rgba(0,0,0,.5); transition: transform .6s cubic-bezier(.2,.9,.3,1.2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #msgBanner.show { transform: translate(-50%, 0); }
+  #msgBanner b { color: var(--accent); }
+
+  /* Reações */
+  #reactions { position: fixed; inset: 0; pointer-events: none; z-index: 35; overflow: hidden; }
+  .rx { position: absolute; bottom: -10vh; font-size: 7vh; animation: floatUp 3.2s ease-out forwards; text-align: center; }
+  .rx small { display: block; font-size: 1.6vh; font-weight: 700; background: rgba(0,0,0,.55); border-radius: 99px; padding: .2vh .8vw; white-space: nowrap; }
+  @keyframes floatUp { 0% { transform: translateY(0) scale(.6); opacity: 0; } 10% { opacity: 1; transform: translateY(-10vh) scale(1.1); } 100% { transform: translateY(-85vh) scale(1); opacity: 0; } }
+  #rxCount { position: fixed; right: 2vw; bottom: 9vh; font-size: 2.2vh; font-weight: 700; background: rgba(0,0,0,.55); padding: .6vh 1vw; border-radius: 99px; display: none; z-index: 16; }
+  body.playing #rxCount { display: block; }
+
+  /* TV */
+  #adminLine { position: fixed; left: 2vw; bottom: 2vh; font-size: 1.8vh; color: #ddd; background: rgba(0,0,0,.45); padding: .6vh 1vw; border-radius: 99px; z-index: 22; display: none; }
+  body.tv #adminLine { display: block; }
+  body.tv.playing #adminLine { display: none; }
+  #tvMenu { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 90; display: none; align-items: center; justify-content: center; }
+  #tvMenu.show { display: flex; }
+  #tvMenu .box { background: #1d1540; border: 1px solid rgba(255,255,255,.2); border-radius: 3vh; padding: 4vh 4vw; min-width: 40vw; text-align: center; }
+  #tvMenu h2 { margin: 0 0 2vh; font-size: 4vh; }
+  #tvMenu .adm { font-size: 2.6vh; margin-bottom: 3vh; line-height: 1.6; }
+  #tvMenu .pin { font-size: 6vh; font-weight: 900; color: var(--accent); letter-spacing: .3em; }
+  #tvMenu button { display: block; width: 100%; margin: 1vh 0; font-size: 2.8vh; padding: 1.4vh; border-radius: 1.5vh; }
+  #tvMenu button.focus { background: var(--primary); border-color: #fff; outline: .4vh solid #fff; }
+  #resPhotoHint { display: none; position: fixed; right: 4vw; bottom: 8vh; font-size: 2.8vh; background: rgba(0,0,0,.6); padding: 1.5vh 2vw; border-radius: 2vh; }
+
+  #activate { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.85); display: none; align-items: center; justify-content: center; flex-direction: column; gap: 2vh; }
+  #activate button { font-size: 3vh; padding: 2vh 4vw; }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="stage">
+  <div id="yt"></div>
+  <video id="local" playsinline></video>
+  <canvas id="cdg"></canvas>
+  <div id="audioViz"><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><h2 id="audioTitle"></h2></div>
+</div>
+
+<div id="brand"><img id="logo" alt="" hidden><span class="name" id="eventName"></span></div>
+<div id="qrBox"><img src="/qr.svg" alt="QR Code"><small>Escolha sua música</small></div>
+
+<div id="ticker">
+  <div class="grow">
+    <div class="now ellipsis" id="nowLine"></div>
+    <div class="next ellipsis" id="nextLine"></div>
+  </div>
+  <span id="pitchBadge"></span>
+</div>
+<div id="rxCount"></div>
+<div id="pausedBadge">⏸ PAUSADO</div>
+
+<section class="overlay" id="idle">
+  <div class="label" id="idleLabel">Karaokê</div>
+  <h1 class="big">Leia o QR Code e<br>escolha sua música!</h1>
+  <div class="qrBig"><img src="/qr.svg" alt="QR Code"></div>
+  <div class="url" id="idleUrl"></div>
+  <div class="sideCols">
+    <div id="idleSugg"><h3>Que tal cantar…</h3><ul></ul></div>
+    <div id="idleRank"><h3>Mais cantadas</h3><ol></ol></div>
+  </div>
+</section>
+
+<section class="overlay" id="standby">
+  <div class="label">Prepare-se! Próximo a cantar</div>
+  <h1 class="big" id="sbSinger"></h1>
+  <p class="mid" id="sbSong"></p>
+  <div class="count" id="sbCount"></div>
+  <div class="board" id="sbBoard"></div>
+</section>
+
+<section class="overlay" id="result">
+  <div class="label" id="resSinger"></div>
+  <div class="score" id="resScore">0</div>
+  <div class="stars" id="resStars"></div>
+  <div class="msg" id="resMsg"></div>
+  <div class="vote" id="resVote"></div>
+  <p class="mid" id="resSong"></p>
+  <div class="photoCount" id="photoCount"></div>
+  <img class="photo" id="resPhoto" alt="">
+  <div id="resPhotoHint">📸 Quem cantou: tire a sua foto pelo celular!</div>
+</section>
+
+<section class="overlay" id="voting">
+  <div class="label" id="voteSinger"></div>
+  <h1 class="big">Vote no celular!</h1>
+  <div class="stars5">★★★★★</div>
+  <p class="mid" id="voteSong"></p>
+  <div class="count" id="voteCount">0</div>
+  <p class="mid" style="margin-top:0">votos • <span id="voteLeft"></span>s</p>
+</section>
+
+<section class="overlay" id="ranking">
+  <div class="label">Destaques da festa</div>
+  <h1 class="big">🏅 Ranking de cantores</h1>
+  <div class="medals" id="medals"></div>
+  <div class="board" id="rankBoard"></div>
+</section>
+
+<section class="overlay" id="podium">
+  <div class="label" id="podName">Torneio</div>
+  <h1 class="big">🏆 Pódio</h1>
+  <div class="stands" id="stands"></div>
+</section>
+
+<div id="adminLine"></div>
+<div id="tvMenu"><div class="box">
+  <h2>🎛️ Menu</h2>
+  <div class="adm" id="tvMenuAdmin"></div>
+  <button data-act="playPause">⏯️ Pausar / continuar</button>
+  <button data-act="skip">⏭️ Pular música</button>
+  <button data-act="ranking">🏅 Mostrar ranking</button>
+  <button data-act="qr">🔳 Mostrar/ocultar QR Code</button>
+  <button data-act="close">✕ Fechar</button>
+</div></div>
+<div id="reactions"></div>
+<div id="msgBanner"></div>
+<div id="flash"></div>
+<div id="activate"><h1>Clique para ativar som, microfone e câmera</h1><button class="primary" id="activateBtn">Ativar tela do karaokê</button></div>
+<div class="toast-wrap" id="toasts"></div>
+<canvas id="photoCanvas" width="1280" height="720" hidden></canvas>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/cdg.js"></script>
+<script src="/js/screen.js"></script>
+</body>
+</html>

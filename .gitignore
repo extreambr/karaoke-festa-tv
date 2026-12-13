@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.devdata/
+vendor/
+build-node/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/.cxx/
+android/app/libnode/
+android/app/src/main/assets/nodejs-project.zip
+android/local.properties
+*.log
+*.jks
