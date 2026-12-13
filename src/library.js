@@ -11,8 +11,10 @@ const CONVERT = new Set(['.avi', '.wmv', '.mpg', '.mpeg', '.vob', '.flv', '.3gp'
 const UNSUPPORTED = new Set(['.kar', '.mid', '.midi', '.kfn', '.kok', '.kmp', '.lrc', '.st3', '.bin']);
 const ACCEPT = [...VIDEO, ...AUDIO, ...CONVERT, '.cdg', '.zip'];
 
+// Remove acentos sem depender de String.normalize (o Node do Android vem sem tabelas Unicode completas)
+const ACC = { á: 'a', à: 'a', â: 'a', ã: 'a', ä: 'a', å: 'a', é: 'e', è: 'e', ê: 'e', ë: 'e', í: 'i', ì: 'i', î: 'i', ï: 'i', ó: 'o', ò: 'o', ô: 'o', õ: 'o', ö: 'o', ú: 'u', ù: 'u', û: 'u', ü: 'u', ç: 'c', ñ: 'n', ý: 'y', ÿ: 'y' };
 function norm(s) {
-  return (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ');
+  return (s || '').toLowerCase().replace(/[áàâãäåéèêëíìîïóòôõöúùûüçñýÿ]/g, c => ACC[c]).replace(/[^a-z0-9 ]+/g, ' ');
 }
 const hash = (s) => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16);
 const cleanTitle = (file) => path.basename(file, path.extname(file)).replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();

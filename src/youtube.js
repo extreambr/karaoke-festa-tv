@@ -1,6 +1,25 @@
 // Busca no YouTube: usa a API oficial se houver chave; senão lê a página de resultados.
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const cache = new Map();
+const https = require('https');
+
+// GET simples com o módulo https (funciona em qualquer Node, inclusive o do Android)
+function httpGet(url, headers = {}, redirects = 3) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects > 0) {
+        res.resume();
+        return resolve(httpGet(new URL(res.headers.location, url).toString(), headers, redirects - 1));
+      }
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf8') }));
+    });
+    req.on('error', reject);
+    req.setTimeout(12000, () => req.destroy(new Error('Tempo esgotado')));
+  });
+}
+const getJson = async (url) => JSON.parse((await httpGet(url)).text);
 
 function walk(node, fn, depth = 0) {
   if (!node || typeof node !== 'object' || depth > 40) return;
@@ -53,14 +72,12 @@ function isoDur(d) {
 
 async function searchApi(q, key) {
   const u = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=20&regionCode=BR&relevanceLanguage=pt&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`;
-  const r = await fetch(u);
-  const j = await r.json();
+  const j = await getJson(u);
   if (!j.items) throw new Error(j.error?.message || 'Erro na API do YouTube');
   const ids = j.items.map(i => i.id.videoId).join(',');
   let durs = {};
   try {
-    const r2 = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${ids}&key=${encodeURIComponent(key)}`);
-    const j2 = await r2.json();
+    const j2 = await getJson(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails&id=${ids}&key=${encodeURIComponent(key)}`);
     for (const it of j2.items || []) durs[it.id] = isoDur(it.contentDetails.duration);
   } catch (e) { /* duração é opcional */ }
   const decode = s => s.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
@@ -75,10 +92,10 @@ async function searchApi(q, key) {
 }
 
 async function searchScrape(q) {
-  const r = await fetch(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&hl=pt-BR&gl=BR`, {
-    headers: { 'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9', Cookie: 'CONSENT=YES+1; SOCS=CAI' },
+  const r = await httpGet(`https://www.youtube.com/results?search_query=${encodeURIComponent(q)}&hl=pt-BR&gl=BR`, {
+    'User-Agent': UA, 'Accept-Language': 'pt-BR,pt;q=0.9', Cookie: 'CONSENT=YES+1; SOCS=CAI',
   });
-  return parseResults(await r.text()).slice(0, 20);
+  return parseResults(r.text).slice(0, 20);
 }
 
 async function search(q, { apiKey = '', suffix = '' } = {}) {

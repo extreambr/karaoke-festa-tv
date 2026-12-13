@@ -76,7 +76,8 @@ async function startServer({ dataDir, port = 3456, onSettings = () => {}, onScre
   function newParty(name) {
     if (S.party) { S.party.endedAt = now(); }
     const d = new Date();
-    S.party = { id: uid(), name: name || `Festa de ${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`, startedAt: now(), endedAt: null, clients: [] };
+    const p2 = (n) => String(n).padStart(2, '0');
+    S.party = { id: uid(), name: name || `Festa de ${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}`, startedAt: now(), endedAt: null, clients: [] };
     D.parties.push(S.party);
     store.save();
   }
