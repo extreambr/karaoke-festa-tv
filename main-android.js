@@ -1,4 +1,5 @@
 // Ponto de entrada da versão Android TV (roda dentro do app, com o Node embutido)
+console.log('Node ' + process.version + ' iniciou (' + process.arch + ')');
 const path = require('path');
 const fs = require('fs');
 const { startServer } = require('./src/server');

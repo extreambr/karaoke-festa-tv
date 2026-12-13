@@ -54,6 +54,8 @@ public class MainActivity extends Activity {
     private File dataDir;
     private long startedAt;
     private boolean loaded = false;
+    private boolean triedJitless = false;
+    private int logOffset = 0;
     private long lastBack = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -148,16 +150,34 @@ public class MainActivity extends Activity {
         }
         long waited = System.currentTimeMillis() - startedAt;
         String log = NodeService.readText(new File(dataDir, "node.log"));
-        boolean failed = log.contains("[erro]") || (waited > 8000 && !isNodeRunning());
+        String recent = log.length() > logOffset ? log.substring(logOffset) : "";
+        boolean failed = recent.contains("[erro]") || (waited > 8000 && !isNodeRunning());
+        // 1ª falha: tenta de novo no modo compatível (sem JIT)
+        if (failed && !triedJitless) {
+            triedJitless = true;
+            logOffset = log.length();
+            NodeService.append(new File(dataDir, "node.log"), "[aviso] O servidor caiu sem mensagem. Tentando no modo compatível…");
+            new File(dataDir, "runtime.json").delete();
+            Intent it = new Intent(this, NodeService.class);
+            it.putExtra("ip", localIp());
+            it.putExtra("jitless", true);
+            startService(it);
+            startedAt = System.currentTimeMillis();
+            status.setText("🎤 Iniciando o karaokê (modo compatível)…");
+            handler.postDelayed(this::pollRuntime, 500);
+            return;
+        }
+        if (failed) log = log + "\n--- Registro do Android ---\n" + androidLog();
         if (failed || waited > 20000) {
             status.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             status.setTextSize(15);
             status.setPadding(40, 40, 40, 40);
             status.setText((failed ? "⚠️ O servidor do karaokê não iniciou." : "🎤 Ainda iniciando…")
-                    + " Tire uma foto desta tela e mande para o suporte.\n\n" + tail(log, 22));
+                    + " Tire uma foto desta tela e mande para o suporte.\n\n" + tail(log, 34));
         }
         if (waited > 180000) return;
-        handler.postDelayed(this::pollRuntime, failed ? 2000 : 400);
+        if (failed) { status.setTextSize(12); return; } // mostra o erro e para de atualizar
+        handler.postDelayed(this::pollRuntime, 400);
     }
 
     /** Copia o servidor (assets/nodejs-project.zip) para o armazenamento do app quando o app é instalado ou atualizado. */
@@ -166,6 +186,23 @@ public class MainActivity extends Activity {
         StringBuilder sb = new StringBuilder();
         for (int i = Math.max(0, parts.length - lines); i < parts.length; i++) sb.append(parts[i]).append('\n');
         return sb.toString();
+    }
+
+    /** Linhas do registro do Android (logcat) deste app: mostram o motivo de uma queda do Node. */
+    private String androidLog() {
+        try {
+            Process p = Runtime.getRuntime().exec(new String[]{"logcat", "-d", "-t", "600", "-v", "brief"});
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
+            java.util.ArrayList<String> keep = new java.util.ArrayList<>();
+            String line;
+            while ((line = r.readLine()) != null) {
+                if (line.contains("KARAOKE-NODE") || line.contains("libc") || line.contains("linker") || line.contains("DEBUG")
+                        || line.contains("AndroidRuntime") || line.startsWith("F/") || line.contains("Fatal") || line.contains("node")) keep.add(line);
+            }
+            StringBuilder sb = new StringBuilder();
+            for (int i = Math.max(0, keep.size() - 16); i < keep.size(); i++) sb.append(keep.get(i)).append('\n');
+            return sb.length() > 0 ? sb.toString() : "(sem registros)";
+        } catch (Exception e) { return "(não foi possível ler: " + e.getMessage() + ")"; }
     }
 
     private boolean isNodeRunning() {

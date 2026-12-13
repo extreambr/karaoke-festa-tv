@@ -39,16 +39,21 @@ public class NodeService extends Service {
         dataDir.mkdirs();
         final File log = new File(dataDir, "node.log");
         final String ip = intent != null ? intent.getStringExtra("ip") : "";
+        final boolean jitless = intent != null && intent.getBooleanExtra("jitless", false);
         // registro novo a cada início
-        try (FileWriter w = new FileWriter(log, false)) {
-            w.write("Início: " + new Date() + " | IP: " + ip + "\n");
+        try (FileWriter w = new FileWriter(log, !jitless ? false : true)) {
+            w.write("Início: " + new Date() + " | IP: " + ip + (jitless ? " | modo compatível" : "") + " | Android " + android.os.Build.VERSION.SDK_INT + " | " + android.os.Build.MODEL + " | " + java.util.Arrays.toString(android.os.Build.SUPPORTED_ABIS) + "\n");
         } catch (IOException ignored) { }
 
         Thread t = new Thread(null, () -> {
             try {
                 String project = extractProject();
                 append(log, "Servidor extraído em " + project);
-                int code = startNodeWithArguments(new String[]{"node", project + "/main-android.js", dataDir.getAbsolutePath(), ip == null ? "" : ip}, log.getAbsolutePath());
+                append(log, "Iniciando o Node" + (jitless ? " (modo compatível)" : "") + "…");
+                String[] args = jitless
+                        ? new String[]{"node", "--jitless", project + "/main-android.js", dataDir.getAbsolutePath(), ip == null ? "" : ip}
+                        : new String[]{"node", project + "/main-android.js", dataDir.getAbsolutePath(), ip == null ? "" : ip};
+                int code = startNodeWithArguments(args, log.getAbsolutePath());
                 append(log, "[erro] O servidor parou (código " + code + ")");
             } catch (Throwable e) {
                 StringWriter sw = new StringWriter();
