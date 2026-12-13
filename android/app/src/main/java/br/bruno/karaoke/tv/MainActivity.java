@@ -3,6 +3,7 @@ package br.bruno.karaoke.tv;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
@@ -47,13 +48,6 @@ import java.util.zip.ZipInputStream;
  */
 public class MainActivity extends Activity {
 
-    static {
-        System.loadLibrary("native-lib");
-    }
-
-    public native int startNodeWithArguments(String[] arguments);
-
-    private static boolean nodeStarted = false;
     private WebView web;
     private TextView status;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -89,7 +83,15 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            @android.annotation.TargetApi(26)
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                NodeService.append(new File(dataDir, "app-crash.txt"), "A tela (WebView) travou. crash=" + detail.didCrash());
+                recreate();
+                return true;
+            }
+        });
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(PermissionRequest request) {
@@ -101,20 +103,25 @@ public class MainActivity extends Activity {
 
         dataDir = new File(getFilesDir(), "data");
         dataDir.mkdirs();
+        final File crash = new File(dataDir, "app-crash.txt");
+        Thread.setDefaultUncaughtExceptionHandler((th, ex) -> {
+            java.io.StringWriter sw = new java.io.StringWriter();
+            ex.printStackTrace(new java.io.PrintWriter(sw));
+            NodeService.append(crash, new java.util.Date() + "\n" + sw);
+            android.os.Process.killProcess(android.os.Process.myPid());
+            System.exit(1);
+        });
+        // erro da última vez? mostra antes de continuar
+        if (crash.exists()) {
+            status.setText("⚠️ O app fechou na última vez. Tire uma foto desta tela e mande para o suporte:\n\n" + tail(NodeService.readText(crash), 14));
+            crash.delete();
+        }
 
-        if (!nodeStarted) {
-            nodeStarted = true;
+        if (!isNodeRunning()) {
             new File(dataDir, "runtime.json").delete();
-            final String ip = localIp();
-            Thread t = new Thread(null, () -> {
-                try {
-                    String project = extractProject();
-                    startNodeWithArguments(new String[]{"node", project + "/main-android.js", dataDir.getAbsolutePath(), ip});
-                } catch (Throwable e) {
-                    handler.post(() -> status.setText("Erro ao iniciar: " + e.getMessage()));
-                }
-            }, "node", 16 * 1024 * 1024);
-            t.start();
+            Intent it = new Intent(this, NodeService.class);
+            it.putExtra("ip", localIp());
+            startService(it);
         }
         startedAt = System.currentTimeMillis();
         pollRuntime();
@@ -140,36 +147,34 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) { /* arquivo ainda sendo escrito */ }
         }
         long waited = System.currentTimeMillis() - startedAt;
-        if (waited > 15000) status.setText("🎤 Iniciando o karaokê…\n(a primeira vez demora um pouco mais)");
-        if (waited > 120000) { status.setText("Não foi possível iniciar o karaokê.\nFeche o app e abra de novo."); return; }
-        handler.postDelayed(this::pollRuntime, 300);
+        String log = NodeService.readText(new File(dataDir, "node.log"));
+        boolean failed = log.contains("[erro]") || (waited > 8000 && !isNodeRunning());
+        if (failed || waited > 20000) {
+            status.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            status.setTextSize(15);
+            status.setPadding(40, 40, 40, 40);
+            status.setText((failed ? "⚠️ O servidor do karaokê não iniciou." : "🎤 Ainda iniciando…")
+                    + " Tire uma foto desta tela e mande para o suporte.\n\n" + tail(log, 22));
+        }
+        if (waited > 180000) return;
+        handler.postDelayed(this::pollRuntime, failed ? 2000 : 400);
     }
 
     /** Copia o servidor (assets/nodejs-project.zip) para o armazenamento do app quando o app é instalado ou atualizado. */
-    private String extractProject() throws Exception {
-        File dir = new File(getFilesDir(), "nodejs-project");
-        File marker = new File(getFilesDir(), "nodejs-project.version");
-        PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-        String version = String.valueOf(pi.lastUpdateTime);
-        if (dir.exists() && marker.exists() && version.equals(readText(marker))) return dir.getAbsolutePath();
-        deleteRecursive(dir);
-        File base = getFilesDir();
-        try (InputStream in = getAssets().open("nodejs-project.zip"); ZipInputStream zip = new ZipInputStream(in)) {
-            ZipEntry e;
-            byte[] buf = new byte[65536];
-            while ((e = zip.getNextEntry()) != null) {
-                File out = new File(base, e.getName());
-                if (!out.getCanonicalPath().startsWith(base.getCanonicalPath())) continue;
-                if (e.isDirectory()) { out.mkdirs(); continue; }
-                out.getParentFile().mkdirs();
-                try (FileOutputStream fo = new FileOutputStream(out)) {
-                    int n;
-                    while ((n = zip.read(buf)) > 0) fo.write(buf, 0, n);
-                }
-            }
+    private static String tail(String s, int lines) {
+        String[] parts = s.split("\n");
+        StringBuilder sb = new StringBuilder();
+        for (int i = Math.max(0, parts.length - lines); i < parts.length; i++) sb.append(parts[i]).append('\n');
+        return sb.toString();
+    }
+
+    private boolean isNodeRunning() {
+        android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+        java.util.List<android.app.ActivityManager.RunningAppProcessInfo> list = am.getRunningAppProcesses();
+        if (list != null) for (android.app.ActivityManager.RunningAppProcessInfo p : list) {
+            if (p.processName != null && p.processName.endsWith(":node")) return true;
         }
-        try (FileOutputStream fo = new FileOutputStream(marker)) { fo.write(version.getBytes()); }
-        return dir.getAbsolutePath();
+        return false;
     }
 
     private static String readText(File f) {
@@ -241,8 +246,9 @@ public class MainActivity extends Activity {
             if ("true".equals(value)) return;
             long now = System.currentTimeMillis();
             if (now - lastBack < 2500) {
+                stopService(new Intent(this, NodeService.class)); // encerra o servidor
                 finishAffinity();
-                System.exit(0); // encerra o servidor junto
+                System.exit(0);
             } else {
                 lastBack = now;
                 Toast.makeText(this, "Aperte Voltar de novo para sair do karaokê", Toast.LENGTH_SHORT).show();

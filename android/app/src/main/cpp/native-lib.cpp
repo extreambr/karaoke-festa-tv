@@ -13,6 +13,8 @@ static int pipe_stderr[2];
 static pthread_t thread_stdout;
 static pthread_t thread_stderr;
 static const char *TAG = "KARAOKE-NODE";
+static FILE *log_file = nullptr;
+static pthread_mutex_t log_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static void *log_thread(void *arg) {
     int fd = *(int *) arg;
@@ -23,6 +25,12 @@ static void *log_thread(void *arg) {
         if (buf[n - 1] == '\n') --n;
         buf[n] = 0;
         __android_log_write(prio, TAG, buf);
+        if (log_file) {
+            pthread_mutex_lock(&log_lock);
+            fprintf(log_file, "%s%s\n", prio == ANDROID_LOG_ERROR ? "[erro] " : "", buf);
+            fflush(log_file);
+            pthread_mutex_unlock(&log_lock);
+        }
     }
     return nullptr;
 }
@@ -41,7 +49,10 @@ static int redirect_output() {
 }
 
 extern "C" JNIEXPORT jint JNICALL
-Java_br_bruno_karaoke_tv_MainActivity_startNodeWithArguments(JNIEnv *env, jobject, jobjectArray arguments) {
+Java_br_bruno_karaoke_tv_NodeService_startNodeWithArguments(JNIEnv *env, jobject, jobjectArray arguments, jstring logPath) {
+    const char *lp = env->GetStringUTFChars(logPath, nullptr);
+    log_file = fopen(lp, "a");
+    env->ReleaseStringUTFChars(logPath, lp);
     jsize argc = env->GetArrayLength(arguments);
     size_t total = 0;
     for (int i = 0; i < argc; i++) {
