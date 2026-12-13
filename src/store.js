@@ -41,7 +41,7 @@ const DEFAULTS = {
     voteSeconds: 12,
     voteWeight: 50,
     messagesEnabled: true,
-    messagesModeration: true,
+    messagesModeration: false,
     suggestions: true,
     shortcuts: DEFAULT_SHORTCUTS,
     startWithOS: false,

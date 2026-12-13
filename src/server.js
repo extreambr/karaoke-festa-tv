@@ -44,6 +44,8 @@ async function startServer({ dataDir, port = 3456, onSettings = () => {}, onScre
   const store = new Store(dataDir);
   // Na TV não há microfone: nota pela plateia
   if (firstRun && platform === 'tv') { store.data.settings.scoring.mode = 'reactions'; store.data.settings.audienceVote = true; store.save(); }
+  // Recados passam a ir direto para o telão por padrão (ajuste aplicado uma vez em quem já usava)
+  if (!store.data.settings._msgAutoV1) { store.data.settings.messagesModeration = false; store.data.settings._msgAutoV1 = true; store.save(); }
   // PIN para o organizador controlar pelo celular (página /admin)
   const adminPin = String(Math.floor(1000 + Math.random() * 9000));
   const loginTries = new Map();
