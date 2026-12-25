@@ -36,6 +36,7 @@ const DEFAULTS = {
     searchSuffix: 'karaokê',
     showQR: true,
     lyricsOnPhone: true,
+    tvVideoQuality: '720', // na TV: '720', '480' ou 'auto'
     guestHost: '', // IP usado no QR Code (vazio = automático)
     audienceVote: false,
     voteSeconds: 12,

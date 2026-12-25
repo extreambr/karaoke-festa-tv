@@ -186,6 +186,13 @@
         <label>Espera entre músicas (segundos, 0 = sem espera) <input type="number" min="0" max="120" data-set="standbySeconds" data-num></label>
         <label>Tempo mostrando a nota (segundos) <input type="number" min="3" max="60" data-set="resultSeconds" data-num></label>
         <label class="check"><input type="checkbox" data-set="showQR"> Mostrar QR Code no telão</label>
+        <label>Qualidade do vídeo na TV (app Fire TV / Mi Stick)
+          <select data-set="tvVideoQuality" data-static>
+            <option value="720">720p — recomendado</option>
+            <option value="480">480p — mais leve (use se travar)</option>
+            <option value="auto">Automática (melhor imagem, mais pesado)</option>
+          </select>
+        </label>
         <label class="check"><input type="checkbox" data-set="lyricsOnPhone"> Permitir ver a letra no celular (sem som por padrão)</label>
       </div>
 

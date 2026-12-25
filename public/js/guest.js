@@ -70,7 +70,7 @@ function doSearch(q, fromSuggestion = false) {
 $('#searchForm').onsubmit = (e) => { e.preventDefault(); doSearch($('#q').value); };
 $('#results').onclick = (e) => {
   const b = e.target.closest('button[data-i]'); if (!b) return;
-  openAdd(lastResults[+b.dataset.i]);
+  openAdd({ ...lastResults[+b.dataset.i], fromSearch: true });
 };
 function openAdd(item) {
   if (!myName) return askName();
@@ -84,7 +84,7 @@ $('#addCancel').onclick = () => $('#addModal').classList.remove('on');
 $('#addForm').onsubmit = (e) => {
   e.preventDefault();
   const singer = $('#singerInput').value.trim() || myName;
-  socket.emit('add', pendingItem, singer, $('#duetInput').value.trim(), (r) => {
+  socket.emit('add', withAlts(pendingItem, pendingItem && pendingItem.fromSearch ? lastResults : null), singer, $('#duetInput').value.trim(), (r) => {
     $('#addModal').classList.remove('on');
     if (r.error) return toast(r.error);
     toast(`Pronto! Você é o ${r.position}º da fila 🎤`);

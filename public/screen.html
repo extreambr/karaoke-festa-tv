@@ -103,6 +103,14 @@
   #rxCount { position: fixed; right: 2vw; bottom: 9vh; font-size: 2.2vh; font-weight: 700; background: rgba(0,0,0,.55); padding: .6vh 1vw; border-radius: 99px; display: none; z-index: 16; }
   body.playing #rxCount { display: block; }
 
+  /* TV: modo leve para aparelhos fracos (menos efeitos que pesam no processador) */
+  body.tv #bg { background: var(--bg); }
+  body.tv #result .score { filter: none; text-shadow: none; }
+  body.tv .big, body.tv #brand .name, body.tv #standby .count { text-shadow: none; }
+  body.tv #brand img { filter: none; }
+  body.tv #qrBox, body.tv #result .photo, body.tv #msgBanner { box-shadow: none; }
+  body.tv .rx { animation-duration: 2.4s !important; }
+  body.tv #voting .stars5 { animation: none; }
   /* TV */
   #adminLine { position: fixed; left: 2vw; bottom: 2vh; font-size: 1.8vh; color: #ddd; background: rgba(0,0,0,.45); padding: .6vh 1vw; border-radius: 99px; z-index: 22; display: none; }
   body.tv #adminLine { display: block; }

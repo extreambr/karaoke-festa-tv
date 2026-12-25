@@ -78,7 +78,7 @@ $('#opResults').onclick = (e) => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const it = opResults[+b.closest('[data-i]').dataset.i];
   if (b.dataset.act === 'add') {
-    socket.emit('add', it, $('#opSinger').value.trim(), { top: $('#opTop').checked, duet: $('#opDuet').value.trim() }, (r) => toast(r.error || `Adicionada: ${it.title}`));
+    socket.emit('add', withAlts(it, opResults), $('#opSinger').value.trim(), { top: $('#opTop').checked, duet: $('#opDuet').value.trim() }, (r) => toast(r.error || `Adicionada: ${it.title}`));
   } else if (b.dataset.act === 'preview') {
     window.open(`https://www.youtube.com/watch?v=${it.videoId}`, '_blank');
   } else if (b.dataset.act === 'pl') {
@@ -370,7 +370,7 @@ function fillSettings() {
   $$('[data-set]').forEach(el => {
     if (el === document.activeElement) return;
     const v = F[el.dataset.set];
-    if (el.type === 'checkbox') el.checked = !!v; else if (el.tagName !== 'SELECT' || el.id === 'autoplaySel') el.value = v ?? '';
+    if (el.type === 'checkbox') el.checked = !!v; else if (el.tagName !== 'SELECT' || el.id === 'autoplaySel' || el.hasAttribute('data-static')) el.value = v ?? '';
   });
   $$('[data-color]').forEach(el => { if (el !== document.activeElement) el.value = F.colors[el.dataset.color]; });
   $$('[data-score]').forEach(el => { if (el !== document.activeElement) el.value = String(F.scoring[el.dataset.score]); });

@@ -85,6 +85,9 @@ public class MainActivity extends Activity {
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
+        // o YouTube restringe mais vídeos quando percebe que está dentro de um app ("; wv"):
+        // o player se apresenta como o navegador Chrome comum
+        s.setUserAgentString(s.getUserAgentString().replace("; wv)", ")").replace(" Version/4.0", ""));
         web.setWebViewClient(new WebViewClient() {
             @android.annotation.TargetApi(26)
             @Override

@@ -58,3 +58,8 @@ function bindShortcuts(getShortcuts, send) {
 }
 
 const singerLabel = (it) => [it && it.singer, it && it.duet].map(x => String(x || '').trim()).filter(Boolean).join(' & ');
+
+// Junta outras versões da mesma busca: se uma não tocar fora do YouTube, o telão tenta a próxima
+const withAlts = (item, results) => (item && item.source === 'yt')
+  ? { ...item, alts: (results || []).filter(r => r.source === 'yt' && r.videoId !== item.videoId).slice(0, 4).map(r => ({ videoId: r.videoId, title: r.title, thumb: r.thumb, duration: r.duration })) }
+  : item;

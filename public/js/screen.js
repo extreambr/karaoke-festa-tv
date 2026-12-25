@@ -41,6 +41,7 @@ window.onYouTubeIframeAPIReady = () => {
         if (mode !== 'yt') return;
         if (e.data === YT.PlayerState.ENDED) songEnded();
         if (e.data === YT.PlayerState.PLAYING && paused) yt.pauseVideo();
+        if (e.data === YT.PlayerState.PLAYING && current) ytStartedUid = current.uid;
         sendPos();
       },
       onError: (e) => { if (mode === 'yt' && current) socket.emit('playerError', { uid: current.uid, code: e.data }); },
@@ -82,10 +83,14 @@ function setPitch(st) {
 
 const cdg = new CDGPlayer($('#cdg'));
 let cdgActive = false;
-(function cdgLoop() {
-  if (cdgActive) cdg.update(video.currentTime + 0.05);
-  requestAnimationFrame(cdgLoop);
-})();
+// desenha a letra só enquanto uma música MP3+G toca (poupa o processador da TV)
+let cdgRaf = null;
+function cdgTick() {
+  if (!cdgActive) { cdgRaf = null; return; }
+  cdg.update(video.currentTime + 0.05);
+  cdgRaf = requestAnimationFrame(cdgTick);
+}
+function startCdgLoop() { if (!cdgRaf) cdgRaf = requestAnimationFrame(cdgTick); }
 
 async function playLocal(item, start = 0) {
   await ensureAudioCtx();
@@ -95,7 +100,7 @@ async function playLocal(item, start = 0) {
     try {
       const r = await fetch('/cdg/' + encodeURIComponent(item.localId));
       cdg.load(await r.arrayBuffer());
-      cdgActive = true;
+      cdgActive = true; startCdgLoop();
     } catch (e) { toast('Não consegui ler a letra (.cdg) desta música.'); }
   }
   expectedSrc = '/media/' + encodeURIComponent(item.localId);
@@ -118,6 +123,24 @@ video.addEventListener('error', () => {
   socket.emit('playerError', { uid: current.uid, code: 'arquivo' });
 });
 
+let ytWatchdog = null, ytStartedUid = null;
+socket.on('notice', (msg) => toast(msg));
+
+// ---------- Qualidade do vídeo na TV ----------
+// O YouTube escolhe a resolução pelo tamanho do player. Na TV, o player fica menor e é ampliado,
+// para o aparelho decodificar 720p (ou 480p) em vez de 1080p.
+function applyTvQuality() {
+  const box = $('#yt');
+  const q = isTV && ST && ST.settings ? String(ST.settings.tvVideoQuality || '720') : 'auto';
+  if (q === 'auto') { ['position', 'left', 'top', 'right', 'bottom', 'width', 'height', 'transform', 'transform-origin'].forEach(k => box.style.removeProperty(k)); return; }
+  const dpr = window.devicePixelRatio || 1;
+  const h = Number(q) / dpr, w = h * 16 / 9;
+  const scale = Math.min(innerWidth / w, innerHeight / h);
+  Object.assign(box.style, { position: 'absolute', left: '50%', top: '50%', right: 'auto', bottom: 'auto', width: w + 'px', height: h + 'px', transform: `translate(-50%, -50%) scale(${scale})`, transformOrigin: 'center center' });
+}
+window.addEventListener('resize', applyTvQuality);
+let lastQ = null;
+
 function stopAll() {
   try { if (ytReady) yt.stopVideo(); } catch (e) { /* ok */ }
   expectedSrc = '';
@@ -135,7 +158,15 @@ socket.on('play', ({ item, uid, pitch: p, resumeAt }) => {
   setPitch(p || 0);
   $('#pausedBadge').style.display = 'none';
   if (item.source === 'local') { mode = 'local'; $('#yt').style.visibility = 'hidden'; playLocal(item, resumeAt); }
-  else { mode = 'yt'; $('#yt').style.visibility = 'visible'; playYT(item.videoId, resumeAt); }
+  else {
+    mode = 'yt'; $('#yt').style.visibility = 'visible'; playYT(item.videoId, resumeAt);
+    // se o vídeo não começar em 25 s (bloqueado ou travado), avisa o servidor para tentar outra versão
+    clearTimeout(ytWatchdog);
+    const myUid = uid;
+    ytWatchdog = setTimeout(() => {
+      if (current && current.uid === myUid && ytStartedUid !== myUid && !paused) socket.emit('playerError', { uid: myUid, code: 'não carregou' });
+    }, 25000);
+  }
   render();
 });
 
@@ -311,7 +342,7 @@ socket.on('result', async (res) => {
 
 // ---------- Reações ----------
 socket.on('react', ({ emoji, name }) => {
-  if ($('#reactions').childElementCount > 70) return; // tela cheia de emojis: conta, mas não desenha mais
+  if ($('#reactions').childElementCount > (isTV ? 20 : 70)) return; // tela cheia de emojis: conta, mas não desenha mais
   const el = document.createElement('div'); el.className = 'rx';
   el.style.left = (5 + Math.random() * 85) + 'vw';
   el.style.animationDuration = (2.6 + Math.random() * 1.4) + 's';
@@ -336,6 +367,7 @@ function render() {
   if (!ST) return;
   const s = ST.settings;
   applyTheme(s);
+  if (s.tvVideoQuality !== lastQ) { lastQ = s.tvVideoQuality; applyTvQuality(); }
   if (s.logo !== lastLogo) {
     lastLogo = s.logo;
     const l = $('#logo'); if (s.logo) { l.src = s.logo; l.hidden = false; logoImg = new Image(); logoImg.src = s.logo; } else { l.hidden = true; logoImg = null; }

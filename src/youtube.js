@@ -4,19 +4,19 @@ const cache = new Map();
 const https = require('https');
 
 // GET simples com o módulo https (funciona em qualquer Node, inclusive o do Android)
-function httpGet(url, headers = {}, redirects = 3) {
+function httpGet(url, headers = {}, redirects = 3, timeout = 12000) {
   return new Promise((resolve, reject) => {
     const req = https.get(url, { headers }, (res) => {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirects > 0) {
         res.resume();
-        return resolve(httpGet(new URL(res.headers.location, url).toString(), headers, redirects - 1));
+        return resolve(httpGet(new URL(res.headers.location, url).toString(), headers, redirects - 1, timeout));
       }
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf8') }));
     });
     req.on('error', reject);
-    req.setTimeout(12000, () => req.destroy(new Error('Tempo esgotado')));
+    req.setTimeout(timeout, () => req.destroy(new Error('Tempo esgotado')));
   });
 }
 const getJson = async (url) => JSON.parse((await httpGet(url)).text);
@@ -98,6 +98,23 @@ async function searchScrape(q) {
   return parseResults(r.text).slice(0, 20);
 }
 
+// O dono do vídeo pode proibir que ele toque fora do YouTube ("vídeo indisponível").
+// O oEmbed responde 401/403/404 nesses casos: esses vídeos saem da busca.
+const embedCache = new Map();
+async function isEmbeddable(id) {
+  if (embedCache.has(id)) return embedCache.get(id);
+  try {
+    const r = await httpGet(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`, { 'User-Agent': UA }, 2, 5000);
+    const ok = r.status === 200;
+    if (r.status === 200 || r.status === 401 || r.status === 403 || r.status === 404) embedCache.set(id, ok);
+    return ok || ![401, 403, 404].includes(r.status);
+  } catch (e) { return true; } // sem resposta: não esconde
+}
+async function onlyEmbeddable(items) {
+  const flags = await Promise.all(items.map(i => isEmbeddable(i.videoId)));
+  return items.filter((_, k) => flags[k]);
+}
+
 async function search(q, { apiKey = '', suffix = '' } = {}) {
   q = (q || '').trim();
   if (!q) return [];
@@ -112,8 +129,9 @@ async function search(q, { apiKey = '', suffix = '' } = {}) {
   } else {
     items = await searchScrape(full);
   }
+  items = await onlyEmbeddable(items);
   cache.set(key, { at: Date.now(), items });
   return items;
 }
 
-module.exports = { search, parseResults };
+module.exports = { search, parseResults, isEmbeddable };

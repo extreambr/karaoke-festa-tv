@@ -175,7 +175,7 @@ async function startServer({ dataDir, port = 3456, onSettings = () => {}, onScre
         colors: D.settings.colors, frameColor: D.settings.frameColor, scoring: D.settings.scoring,
         showQR: D.settings.showQR, suggestions: D.settings.suggestions, maxPerGuest: D.settings.maxPerGuest,
         photoEnabled: D.settings.photo.enabled, volume: D.settings.volume, lyricsOnPhone: D.settings.lyricsOnPhone,
-        platform,
+        platform, tvVideoQuality: D.settings.tvVideoQuality,
         audienceVote: D.settings.audienceVote, messagesEnabled: D.settings.messagesEnabled, messagesModeration: D.settings.messagesModeration,
       },
       queue: S.queue,
@@ -517,6 +517,10 @@ async function startServer({ dataDir, port = 3456, onSettings = () => {}, onScre
       singer: String(singer || '').slice(0, 40), duet: String(duet || '').trim().slice(0, 40), clientId: clientId || null, addedAt: now(),
     };
     if (clean.source === 'yt' && !clean.videoId) return null;
+    if (clean.source === 'yt' && Array.isArray(item.alts)) {
+      clean.alts = item.alts.map(a => ({ videoId: String(a && a.videoId || '').replace(/[^\w-]/g, '').slice(0, 15), title: String(a && a.title || '').slice(0, 150), thumb: String(a && a.thumb || '').slice(0, 300), duration: String(a && a.duration || '').slice(0, 10) }))
+        .filter(a => a.videoId && a.videoId !== clean.videoId).slice(0, 4);
+    }
     if (clean.source === 'local' && !library.get(clean.localId)) return null;
     if (top) S.queue.unshift(clean); else S.queue.push(clean);
     if (S.phase === 'idle' || (S.current && S.current.item.auto && S.phase === 'playing' && false)) playNext();
@@ -636,7 +640,19 @@ async function startServer({ dataDir, port = 3456, onSettings = () => {}, onScre
       socket.on('ended', ({ uid: u, metrics } = {}) => { if (S.current && S.current.uid === u) finishSong(metrics); });
       socket.on('playerError', ({ uid: u, code } = {}) => {
         if (!S.current || S.current.uid !== u) return;
-        io.to('operators').emit('toast', `“${S.current.item.title}” não pode ser tocada fora do YouTube (erro ${code}). Pulando…`);
+        const it = S.current.item;
+        // tenta outra versão da mesma música antes de desistir
+        if (it.source === 'yt' && it.alts && it.alts.length) {
+          const alt = it.alts.shift();
+          it.videoId = alt.videoId; it.thumb = alt.thumb || it.thumb; if (alt.duration) it.duration = alt.duration;
+          io.to('operators').emit('toast', `Essa versão de “${it.title}” não toca fora do YouTube. Tentando outra versão…`);
+          io.to('screens').emit('notice', 'Essa versão não pode tocar aqui. Tentando outra…');
+          S.current.uid = uid(); S.current.reactions = 0; S.current.reactionCounts = {};
+          startPlaying();
+          return;
+        }
+        io.to('operators').emit('toast', `“${it.title}” não pode ser tocada fora do YouTube (erro ${code}). Pulando…`);
+        io.to('screens').emit('notice', `“${it.title}” não pode tocar fora do YouTube. Pulando…`);
         S.current.ended = true;
         D.history.push({ id: uid(), key: songKey(S.current.item), item: S.current.item, singer: S.current.item.singer, score: null, at: now(), partyId: S.party.id, skipped: true });
         playNext();
